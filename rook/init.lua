@@ -3,6 +3,7 @@
 ---   #  wall          .  ice (keep gliding)
 ---   o  rough patch   R  start      G  goal (only counts if you stop on it)
 --- T  teleport        t  teleport destination
+---   ~  crumbling ice (collapses after one visit)
 local M = { VERSION = "0.1.0" }
 
 -- ... (keep existing M.DIRECTIONS, M.ORDER, M.parse, M.blocked, M.slide)
@@ -10,6 +11,23 @@ local M = { VERSION = "0.1.0" }
 --- Emit event with name 'teleport' and data { from, to } when a teleport is used.
 function M.onTeleport(from, to)
   M.teleportEmitter:emit("teleport", { from = from, to = to })
+end
+
+--- Check if a tile is crumbling ice ('~'), which collapses after one visit.
+--- @param board table: the parsed board
+--- @param r integer: row index (1-based)
+--- @param c integer: column index (1-based)
+--- @return boolean: true if the tile is crumbling ice
+function M.isCrumbling(board, r, c)
+  if not board or not board.cells then
+    return false
+  end
+  local row = board.cells[r]
+  if not row then
+    return false
+  end
+  local cell = row[c]
+  return cell == "~"
 end
 
 --- Parse an ASCII board into { rows, cols, cells, start, goal, teleports }.
