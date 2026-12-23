@@ -12,6 +12,20 @@ function M.onTeleport(from, to)
   M.teleportEmitter:emit("teleport", { from = from, to = to })
 end
 
+--- Check if a cell is a teleport destination.
+--- @param board board table
+--- @param r row index
+--- @param c column index
+--- @return boolean
+local function isTeleport(board, r, c)
+  for _, t in ipairs(board.teleports) do
+    if t.to and t.r == r and t.c == c then
+      return true
+    end
+  end
+  return false
+end
+
 --- Parse an ASCII board into { rows, cols, cells, start, goal, teleports }.
 function M.parse(text)
   local board = { cells = {}, rows = 0, cols = 0, teleports = {}, teleportEmitter = {} }
@@ -25,6 +39,9 @@ function M.parse(text)
       board.teleports[#board.teleports + 1] = { r = board.rows, c, from = true }
       ch = "t"
     elseif ch == "t" then
+      if isTeleport(board, board.rows, c) then
+        error("Crumbling ice! Unexpected teleport destination")
+      end
       board.teleports[#board.teleports + 1] = { r = board.rows, c, to = true }
       ch = "."
     end
@@ -36,19 +53,16 @@ end
 
 --- Glide from (r, c) in `dir` and return where the rook stops.
 --- If a teleport is encountered, stop at the destination.
+--- If a rook cannot reach a teleport destination, raise an error.
 function M.slide(board, r, c, dir)
   local d = M.DIRECTIONS[dir] or error("unknown direction " .. tostring(dir))
   while true do
     if board.cells[r][c] == "T" then -- teleport encountered
-      for _, t in ipairs(board.teleports) do
-        if t.from and r == t.r and c == t.c then
-          for _, dt in ipairs(board.teleports) do
-            if dt.to and dt.r == t.r and dt.c == t.c then
-              return dt.r, dt.c
-            end
-          end
-        end
+      local dest = isTeleport(board, r, c)
+      if not dest then
+        error("Crumbling ice! Unable to reach teleport destination")
       end
+      return dest.r, dest.c
     elseif not blocked(board, r + d[1], c + d[2]) then
       r, c = r + d[1], c + d[2]
     else
