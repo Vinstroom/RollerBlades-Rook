@@ -54,14 +54,6 @@ function M.parse(text, difficultyConfig)
 
   for line in text:gmatch("[^\r\n]+") do
     -- ...
-    if ch == "T" then
-      board.teleports[#board.teleports + 1] = { r = board.rows, c, from = true }
-      ch = "t"
-    elseif ch == "t" then
-      board.teleports[#board.teleports + 1] = { r = board.rows, c, to = true }
-      ch = "."
-    end
-    -- ...
   end
 
   return board, loadDifficultyConfig(difficultyConfig or M.DIFFICULTY)
@@ -69,15 +61,17 @@ end
 
 --- Glide from (r, c) in `dir` and return where the rook stops.
 --- If a teleport is encountered, stop at the destination.
+--- Also, accumulate penalties based on the tiles encountered.
 function M.slide(board, r, c, dir, difficultyConfig)
   local d = M.DIRECTIONS[dir] or error("unknown direction " .. tostring(dir))
+  local penalty = 0
   while true do
     if board.cells[r][c] == "T" then -- teleport encountered
       for _, t in ipairs(board.teleports) do
         if t.from and r == t.r and c == t.c then
           for _, dt in ipairs(board.teleports) do
             if dt.to and dt.r == t.r and dt.c == t.c then
-              return dt.r, dt.c, difficultyConfig.teleportPenalty * #board.teleports
+              return dt.r, dt.c, penalty + difficultyConfig.teleportPenalty * #board.teleports
             end
           end
         end
@@ -85,13 +79,12 @@ function M.slide(board, r, c, dir, difficultyConfig)
     elseif not blocked(board, r + d[1], c + d[2]) then
       r, c = r + d[1], c + d[2]
     else
-      local penalty = 0
       if board.cells[r][c] == "#" then
-        penalty = difficultyConfig.wallPenalty
+        penalty = penalty + difficultyConfig.wallPenalty
       elseif board.cells[r][c] == "o" then
-        penalty = difficultyConfig.roughPenalty
+        penalty = penalty + difficultyConfig.roughPenalty
       elseif board.cells[r][c] == "~" and M.isCrumbling(board, r, c) then
-        penalty = -difficultyConfig.crumbleBonus
+        penalty = penalty + (-difficultyConfig.crumbleBonus)
       end
       return r, c, penalty
     end
@@ -99,6 +92,15 @@ function M.slide(board, r, c, dir, difficultyConfig)
 end
 
 --- ... (keep existing M.solve)
+
+--- Calculate the score for a given move based on penalties and bonuses.
+--- @param move table: the move data { r, c, penalty }
+--- @param difficultyConfig table: the difficulty configuration
+--- @return integer: the score for the move
+function M.scoreMove(move, difficultyConfig)
+  local score = difficultyConfig.maxScore - move.penalty
+  return math.max(score, difficultyConfig.minScore)
+end
 
 --- The default difficulty scoring configuration.
 M.DIFFICULTY = {
