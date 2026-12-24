@@ -8,8 +8,7 @@ local SPECIAL_TILES = {
     ["<"] = "one_way_left",
     ["^"] = "one_way_up",
     ["v"] = "one_way_down",
-    ["T"] = "teleport",
-    ["&"] = "crumbling_ice"
+    ["T"] = "teleport"
 }
 
 -- Serialize board to string
@@ -43,6 +42,18 @@ function M.deserialize(str)
         end
     end
     return board
+end
+
+-- Check if board has crumbling ice
+function M.hasCrumblingIce(board)
+    for _, row in ipairs(board) do
+        for _, tile in ipairs(row) do
+            if tile[2] == "crumbling_ice" then
+                return true
+            end
+        end
+    end
+    return false
 end
 
 return M
